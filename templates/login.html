@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Login — HealthAssist AI{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <!-- Animated Background -->
+    <div class="auth-bg">
+        <div class="orb orb-1"></div>
+        <div class="orb orb-2"></div>
+        <div class="orb orb-3"></div>
+    </div>
+
+    <div class="auth-container">
+        <!-- Brand -->
+        <div class="auth-brand">
+            <div class="brand-icon">
+                <i class="bi bi-heart-pulse-fill"></i>
+            </div>
+            <h1 class="brand-title">HealthAssist AI</h1>
+            <p class="brand-subtitle">Your AI-Powered Bilingual Healthcare Assistant</p>
+        </div>
+
+        <!-- Login Card -->
+        <div class="auth-card glass-card">
+            <div class="auth-card-header">
+                <h2>Welcome Back</h2>
+                <p>Sign in to continue your health consultation</p>
+            </div>
+
+            <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form" id="loginForm" novalidate>
+                <div class="form-floating mb-3">
+                    <input type="text" class="form-control glass-input" id="username"
+                           name="username" placeholder="Username" required autocomplete="username">
+                    <label for="username"><i class="bi bi-person"></i> Username</label>
+                </div>
+
+                <div class="form-floating mb-3 position-relative">
+                    <input type="password" class="form-control glass-input" id="password"
+                           name="password" placeholder="Password" required autocomplete="current-password">
+                    <label for="password"><i class="bi bi-lock"></i> Password</label>
+                    <button type="button" class="password-toggle" onclick="togglePassword('password', this)">
+                        <i class="bi bi-eye"></i>
+                    </button>
+                </div>
+
+                <button type="submit" class="btn btn-primary auth-btn w-100" id="loginBtn">
+                    <span class="btn-text">
+                        <i class="bi bi-box-arrow-in-right"></i> Sign In
+                    </span>
+                    <span class="btn-loading d-none">
+                        <span class="spinner-border spinner-border-sm"></span> Signing in...
+                    </span>
+                </button>
+
+                <div class="auth-divider">
+                    <span>Don't have an account?</span>
+                </div>
+
+                <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light w-100 auth-register-btn">
+                    <i class="bi bi-person-plus"></i> Create Account
+                </a>
+            </form>
+        </div>
+
+        <!-- Features -->
+        <div class="auth-features">
+            <div class="feature-pill"><i class="bi bi-translate"></i> English & Tamil</div>
+            <div class="feature-pill"><i class="bi bi-mic-fill"></i> Voice Input</div>
+            <div class="feature-pill"><i class="bi bi-cpu"></i> AI Prediction</div>
+            <div class="feature-pill"><i class="bi bi-file-earmark-pdf"></i> PDF Reports</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function togglePassword(id, btn) {
+    const inp = document.getElementById(id);
+    const icon = btn.querySelector('i');
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.className = 'bi bi-eye-slash';
+    } else {
+        inp.type = 'password';
+        icon.className = 'bi bi-eye';
+    }
+}
+
+document.getElementById('loginForm').addEventListener('submit', function() {
+    const btn = document.getElementById('loginBtn');
+    btn.querySelector('.btn-text').classList.add('d-none');
+    btn.querySelector('.btn-loading').classList.remove('d-none');
+    btn.disabled = true;
+});
+</script>
+{% endblock %}

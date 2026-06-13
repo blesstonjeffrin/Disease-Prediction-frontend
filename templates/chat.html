@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% block title %}Chat — HealthAssist AI{% endblock %}
+
+{% block content %}
+<div class="chat-layout" id="chatLayout">
+
+    <!-- ── SIDEBAR ─────────────────────────────────────────────────────── -->
+    <aside class="sidebar glass-sidebar" id="sidebar">
+        <!-- Logo -->
+        <div class="sidebar-brand">
+            <div class="brand-icon-sm"><i class="bi bi-heart-pulse-fill"></i></div>
+            <span class="brand-name">HealthAssist <span class="text-cyan">AI</span></span>
+            <button class="sidebar-toggle ms-auto" id="sidebarToggle" title="Toggle sidebar">
+                <i class="bi bi-layout-sidebar-reverse"></i>
+            </button>
+        </div>
+
+        <!-- User Info -->
+        <div class="sidebar-user">
+            <div class="user-avatar">{{ user.full_name[0]|upper if user.full_name else user.username[0]|upper }}</div>
+            <div class="user-info">
+                <div class="user-name">{{ user.full_name or user.username }}</div>
+                <div class="user-handle">@{{ user.username }}</div>
+            </div>
+        </div>
+
+        <!-- Language Toggle -->
+        <div class="lang-toggle-group">
+            <span class="lang-label"><i class="bi bi-translate"></i> Language</span>
+            <div class="lang-pills">
+                <button class="lang-pill {% if lang == 'en' %}active{% endif %}" id="langEn" onclick="setLanguage('en')">
+                    🇬🇧 English
+                </button>
+                <button class="lang-pill {% if lang == 'ta' %}active{% endif %}" id="langTa" onclick="setLanguage('ta')">
+                    🇮🇳 தமிழ்
+                </button>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="sidebar-actions">
+            <button class="sidebar-btn primary-btn" id="newChatBtn" onclick="startNewChat()">
+                <i class="bi bi-plus-circle"></i> New Consultation
+            </button>
+            <button class="sidebar-btn" id="reportBtn" onclick="generateReport()" title="Download PDF Report">
+                <i class="bi bi-file-earmark-pdf"></i> Download Report
+            </button>
+        </div>
+
+        <!-- Current Symptoms -->
+        <div class="sidebar-section" id="symptomsPanel">
+            <div class="section-title"><i class="bi bi-activity"></i> Detected Symptoms</div>
+            <div class="symptoms-list" id="symptomsList">
+                <p class="text-muted-sm">Symptoms appear as you chat...</p>
+            </div>
+        </div>
+
+        <!-- Prediction Card (shown after analysis) -->
+        <div class="sidebar-section prediction-card d-none" id="predictionPanel">
+            <div class="section-title"><i class="bi bi-cpu"></i> AI Diagnosis</div>
+            <div class="prediction-result">
+                <div class="pred-disease" id="predDisease">—</div>
+                <div class="pred-confidence" id="predConfidence"></div>
+                <div class="pred-risk" id="predRisk"></div>
+            </div>
+        </div>
+
+        <!-- Past Consultations -->
+        <div class="sidebar-section">
+            <div class="section-title"><i class="bi bi-chat-left-text"></i> Past Consultations</div>
+            <div class="history-list" id="sessionsList">
+                {% if sessions %}
+                    {% for s in sessions %}
+                    <div class="history-item session-item {% if s.session_id == session_id %}active{% endif %}" data-session-id="{{ s.session_id }}" onclick="loadSession('{{ s.session_id }}')" style="cursor: pointer;">
+                        <div class="history-disease">{{ s.disease or 'Active Consultation' }}</div>
+                        <div class="history-meta">
+                            {% if s.risk_level %}
+                            <span class="risk-badge-sm risk-{{ s.risk_level|lower }}">{{ s.risk_level }}</span>
+                            {% else %}
+                            <span class="badge bg-secondary style-sm" style="font-size:0.65rem; padding: 0.15rem 0.35rem;">Active</span>
+                            {% endif %}
+                        </div>
+                        <div class="history-date">{{ s.started[:10] }}</div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted-sm">No consultations yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- History -->
+        <div class="sidebar-section">
+            <div class="section-title"><i class="bi bi-clock-history"></i> Prediction History</div>
+            <div class="history-list" id="historyList">
+                {% if prediction_history %}
+                    {% for pred in prediction_history[:8] %}
+                    <div class="history-item">
+                        <div class="history-disease">{{ pred.disease }}</div>
+                        <div class="history-meta">
+                            <span class="risk-badge-sm risk-{{ pred.risk_level|lower }}">{{ pred.risk_level }}</span>
+                            <span class="history-conf">{{ pred.confidence|round(1) }}%</span>
+                        </div>
+                        <div class="history-date">{{ pred.timestamp[:10] }}</div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted-sm">No predictions yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Logout -->
+        <div class="sidebar-footer">
+            <a href="{{ url_for('auth.logout') }}" class="sidebar-btn logout-btn">
+                <i class="bi bi-box-arrow-right"></i> Logout
+            </a>
+        </div>
+    </aside>
+
+    <!-- ── MAIN CHAT AREA ──────────────────────────────────────────────── -->
+    <main class="chat-main">
+
+        <!-- Chat Header -->
+        <div class="chat-header glass-header">
+            <button class="mobile-menu-btn" id="mobileMenuBtn" onclick="toggleSidebar()">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="chat-header-info">
+                <div class="bot-avatar"><i class="bi bi-robot"></i></div>
+                <div>
+                    <div class="bot-name">HealthAssist AI</div>
+                    <div class="bot-status"><span class="status-dot"></span> Online & Ready</div>
+                </div>
+            </div>
+            <div class="chat-header-actions">
+                <div class="lang-indicator" id="langIndicator">
+                    <i class="bi bi-translate"></i>
+                    <span id="currentLang">EN</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages Area -->
+        <div class="chat-messages" id="chatMessages">
+            <!-- Welcome Message -->
+            <div class="message bot-message" id="welcomeMsg">
+                <div class="msg-avatar bot-avatar-sm"><i class="bi bi-robot"></i></div>
+                <div class="msg-content">
+                    <div class="msg-bubble">
+                        <p>Hello! I'm your <strong>AI Health Assistant</strong> 🏥</p>
+                        <p>I can help you understand your symptoms and provide health insights using AI. Please describe how you're feeling, and I'll guide you through an analysis.</p>
+                        <p>You can type or use the <i class="bi bi-mic-fill text-cyan"></i> <strong>voice button</strong> to speak!</p>
+                    </div>
+                    <div class="msg-time">Just now</div>
+                </div>
+            </div>
+
+            <!-- Existing messages from DB -->
+            {% for msg in chat_history %}
+            <div class="message {% if msg.sender == 'user' %}user-message{% else %}bot-message{% endif %}">
+                {% if msg.sender == 'bot' %}
+                <div class="msg-avatar bot-avatar-sm"><i class="bi bi-robot"></i></div>
+                {% endif %}
+                <div class="msg-content">
+                    <div class="msg-bubble">{{ msg.message }}</div>
+                    <div class="msg-time">{{ msg.timestamp[:16] }}</div>
+                </div>
+                {% if msg.sender == 'user' %}
+                <div class="msg-avatar user-avatar-sm">{{ user.username[0]|upper }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <!-- Typing indicator (hidden by default) -->
+            <div class="message bot-message d-none" id="typingIndicator">
+                <div class="msg-avatar bot-avatar-sm"><i class="bi bi-robot"></i></div>
+                <div class="msg-content">
+                    <div class="msg-bubble typing-bubble">
+                        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prediction Result Banner (shows after diagnosis) -->
+        <div class="prediction-banner d-none" id="predictionBanner">
+            <div class="banner-inner">
+                <div class="banner-icon" id="bannerIcon">🔍</div>
+                <div class="banner-info">
+                    <div class="banner-disease" id="bannerDisease">Disease Name</div>
+                    <div class="banner-details">
+                        <span id="bannerConf"></span>
+                        <span class="banner-sep">•</span>
+                        <span id="bannerRisk"></span>
+                    </div>
+                </div>
+                <button class="banner-report-btn" onclick="generateReport()">
+                    <i class="bi bi-file-earmark-pdf"></i> Report
+                </button>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="chat-input-area glass-input-area">
+            <div class="input-wrapper">
+                <!-- Voice status -->
+                <div class="voice-status d-none" id="voiceStatus">
+                    <span class="recording-dot"></span>
+                    <span id="voiceStatusText">Listening...</span>
+                </div>
+
+                <textarea
+                    class="chat-textarea"
+                    id="messageInput"
+                    placeholder="Describe your symptoms... (e.g. I have headache and fever)"
+                    rows="1"
+                    maxlength="1000"
+                    onkeydown="handleKeydown(event)"
+                    oninput="autoResize(this)"
+                ></textarea>
+
+                <div class="input-actions">
+                    <!-- Mic button -->
+                    <button class="action-btn mic-btn" id="micBtn" onclick="toggleVoiceInput()" title="Voice Input">
+                        <i class="bi bi-mic-fill" id="micIcon"></i>
+                        <span class="mic-pulse" id="micPulse"></span>
+                    </button>
+                    <!-- Send button -->
+                    <button class="action-btn send-btn" id="sendBtn" onclick="sendMessage()" title="Send">
+                        <i class="bi bi-send-fill"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="input-footer">
+                <span class="char-count" id="charCount">0/1000</span>
+                <span class="input-hint">Enter to send • Shift+Enter for new line</span>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- ── RISK ALERT MODAL ────────────────────────────────────────────────────── -->
+<div class="modal fade" id="riskModal" tabindex="-1" aria-labelledby="riskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-modal" id="riskModalContent">
+            <div class="modal-header" id="riskModalHeader">
+                <h5 class="modal-title fw-bold" id="riskModalLabel">Risk Alert</h5>
+            </div>
+            <div class="modal-body text-center py-4">
+                <div class="risk-modal-icon mb-3" id="riskModalIcon">⚠️</div>
+                <p class="risk-modal-msg" id="riskModalMsg"></p>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle"></i> Dismiss
+                </button>
+                <button type="button" class="btn btn-primary" onclick="generateReport(); bootstrap.Modal.getInstance(document.getElementById('riskModal')).hide();">
+                    <i class="bi bi-file-earmark-pdf"></i> Download Report
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── REPORT SUCCESS TOAST ───────────────────────────────────────────────── -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index:9999;">
+    <div id="reportToast" class="toast glass-toast" role="alert">
+        <div class="toast-header">
+            <i class="bi bi-file-earmark-check-fill text-success me-2"></i>
+            <strong class="me-auto">Report Ready</strong>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast"></button>
+        </div>
+        <div class="toast-body" id="reportToastBody">
+            Your health report has been generated!
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Pass Jinja data to JS
+    const CURRENT_LANG = "{{ lang }}";
+    const SESSION_ID = "{{ session_id }}";
+    const CURRENT_USER = "{{ user.username }}";
+    {% if current_prediction %}
+    const INITIAL_PREDICTION = {{ current_prediction | tojson }};
+    {% else %}
+    const INITIAL_PREDICTION = null;
+    {% endif %}
+</script>
+<script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}

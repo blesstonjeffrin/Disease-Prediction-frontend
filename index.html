@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Health Intake Assistant</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    
+    <style>
+        /* ── Design Tokens ────────────────────────────────────────────── */
+        :root {
+            --bg-dark: #050B14;
+            --bg-card: rgba(255, 255, 255, 0.03);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(6, 182, 212, 0.4);
+            --text-main: #F3F4F6;
+            --text-muted: #9CA3AF;
+            --text-dark: #6B7280;
+            
+            --cyan-accent: #06B6D4;
+            --blue-accent: #3B82F6;
+            --purple-accent: #8B5CF6;
+            --green-success: #10B981;
+            --yellow-warning: #F59E0B;
+            --red-danger: #EF4444;
+            
+            --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --radius-lg: 20px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ── Reset & Base ────────────────────────────────────────────── */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        input, select, textarea, button {
+            font-family: inherit;
+        }
+
+        /* Background Animated Orbs */
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.15;
+            animation: orbFloat 10s ease-in-out infinite alternate;
+        }
+        .orb-cyan {
+            width: 450px; height: 450px;
+            background: var(--cyan-accent);
+            top: -10%; left: -10%;
+        }
+        .orb-purple {
+            width: 500px; height: 500px;
+            background: var(--purple-accent);
+            bottom: -15%; right: -10%;
+            animation-delay: -3s;
+        }
+        @keyframes orbFloat {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(40px, -40px) scale(1.1); }
+        }
+
+        /* ── Glassmorphic Card Mixin ─────────────────────────────────── */
+        .glass-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--glass-shadow);
+        }
+
+        /* ── View Controller ─────────────────────────────────────────── */
+        .app-view {
+            display: none;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+        }
+        .app-view.active {
+            display: flex;
+        }
+
+        /* ── AUTHENTICATION VIEW ──────────────────────────────────────── */
+        .auth-view {
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 460px;
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: slideUp 0.5s ease;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .auth-brand {
+            text-align: center;
+        }
+        .brand-icon {
+            width: 60px; height: 60px;
+            background: linear-gradient(135deg, var(--cyan-accent), var(--blue-accent));
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; margin: 0 auto 0.75rem;
+            box-shadow: 0 0 30px rgba(6, 182, 212, 0.3);
+        }
+        .brand-title {
+            font-family: var(--font-display);
+            font-size: 1.6rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #FFF, var(--cyan-accent));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .brand-subtitle {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            margin-top: 0.25rem;
+        }
+
+        /* Toggle tabs */
+        .auth-tabs {
+            display: flex;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border-glass);
+            padding: 0.25rem;
+            border-radius: var(--radius-sm);
+        }
+        .auth-tab {
+            flex: 1;
+            padding: 0.5rem;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.9rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .auth-tab.active {
+            background: rgba(255,255,255,0.08);
+            color: var(--cyan-accent);
+        }
+
+        .auth-form-container {
+            position: relative;
+        }
+        .auth-form {
+            display: none;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .auth-form.active {
+            display: flex;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .form-group label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+        .form-row {
+            display: flex;
+            gap: 0.75rem;
+        }
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        .input-field {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            padding: 0.7rem 0.9rem;
+            color: var(--text-main);
+            font-size: 0.9rem;
+            outline: none;
+            transition: var(--transition);
+        }
+        .input-field:focus {
+            border-color: var(--cyan-accent);
+            background: rgba(255,255,255,0.06);
+            box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
+        }
+        select.input-field option {
+            background: #0D1625;
+            color: var(--text-main);
+        }
+
+        .btn-action {
+            background: linear-gradient(135deg, var(--cyan-accent), var(--blue-accent));
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 0.8rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .btn-action:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
+        }
+        .btn-action:active {
+            transform: translateY(0);
+        }
+
+        .server-config {
+            border-top: 1px solid var(--border-glass);
+            padding-top: 1rem;
+            margin-top: 0.5rem;
+        }
+
+        /* ── CHAT SYSTEM VIEW ─────────────────────────────────────────── */
+        .chat-view {
+            display: none;
+            width: 100%;
+            height: 100vh;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            border-right: 1px solid var(--border-glass);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            gap: 1.5rem;
+            flex-shrink: 0;
+            background: rgba(8, 16, 28, 0.85);
+            backdrop-filter: blur(20px);
+        }
+        .sidebar-user {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+        }
+        .user-avatar {
+            width: 42px; height: 42px;
+            background: linear-gradient(135deg, var(--cyan-accent), var(--purple-accent));
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1rem;
+        }
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .user-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .user-tag {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .sidebar-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .btn-nav {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.65rem 0.9rem;
+            border: 1px solid var(--border-glass);
+            background: rgba(255,255,255,0.03);
+            color: var(--text-main);
+            font-weight: 500;
+            font-size: 0.85rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .btn-nav:hover {
+            border-color: var(--cyan-accent);
+            background: rgba(255,255,255,0.06);
+        }
+        .btn-nav-primary {
+            border-color: rgba(6, 182, 212, 0.3);
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.1), rgba(59, 130, 246, 0.1));
+            color: var(--cyan-accent);
+        }
+        .btn-nav-primary:hover {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.18), rgba(59, 130, 246, 0.18));
+        }
+
+        .sidebar-section {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+        .section-header {
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        /* Symptom tags sidebar */
+        .symptoms-panel {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+            border-top: 1px solid var(--border-glass);
+            padding-top: 1rem;
+        }
+        .symptoms-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+        .symptom-badge {
+            background: rgba(6, 182, 212, 0.08);
+            border: 1px solid rgba(6, 182, 212, 0.25);
+            color: var(--cyan-accent);
+            font-size: 0.72rem;
+            font-weight: 500;
+            padding: 0.2rem 0.55rem;
+            border-radius: 99px;
+            animation: tagPop 0.25s ease;
+        }
+        @keyframes tagPop {
+            from { opacity: 0; transform: scale(0.85); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Past Session items */
+        .session-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+            overflow-y: auto;
+        }
+        .session-item {
+            padding: 0.55rem 0.75rem;
+            border: 1px solid var(--border-glass);
+            background: rgba(255,255,255,0.02);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        .session-item:hover {
+            border-color: rgba(6, 182, 212, 0.3);
+            background: rgba(255,255,255,0.04);
+        }
+        .session-item.active {
+            border-color: var(--cyan-accent);
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(59, 130, 246, 0.15));
+        }
+        .session-title {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .session-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 0.2rem;
+        }
+        .session-date {
+            font-size: 0.68rem;
+            color: var(--text-dark);
+        }
+        
+        .btn-logout {
+            margin-top: auto;
+            border-color: var(--border-glass);
+            color: var(--red-danger);
+        }
+        .btn-logout:hover {
+            border-color: var(--red-danger);
+            background: rgba(239, 68, 68, 0.08);
+            color: var(--red-danger);
+        }
+
+        /* Main Chat Window */
+        .chat-container {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            background: radial-gradient(ellipse at 40% 60%, rgba(6, 182, 212, 0.02) 0%, transparent 60%),
+                        radial-gradient(ellipse at 70% 30%, rgba(139, 92, 246, 0.02) 0%, transparent 60%);
+        }
+
+        .chat-header {
+            padding: 1.1rem 1.75rem;
+            border-bottom: 1px solid var(--border-glass);
+            display: flex;
+            align-items: center;
+            background: rgba(8, 16, 28, 0.5);
+            backdrop-filter: blur(15px);
+        }
+        .header-avatar {
+            width: 38px; height: 38px;
+            background: linear-gradient(135deg, var(--cyan-accent), var(--blue-accent));
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.2);
+        }
+        .header-info {
+            margin-left: 0.75rem;
+        }
+        .header-title {
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+        .header-status {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .status-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--green-success);
+        }
+
+        .chat-messages {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.1rem;
+            scroll-behavior: smooth;
+        }
+
+        .msg-bubble-wrapper {
+            display: flex;
+            align-items: flex-end;
+            gap: 0.5rem;
+            max-width: 80%;
+            animation: msgFade 0.3s ease;
+        }
+        @keyframes msgFade {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .msg-bot {
+            align-self: flex-start;
+        }
+        .msg-user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .msg-bubble {
+            padding: 0.75rem 1rem;
+            border-radius: 18px;
+            font-size: 0.88rem;
+            line-height: 1.55;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+        .msg-bot .msg-bubble {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-glass);
+            border-bottom-left-radius: 4px;
+            color: var(--text-main);
+        }
+        .msg-user .msg-bubble {
+            background: linear-gradient(135deg, var(--cyan-accent), var(--blue-accent));
+            border-bottom-right-radius: 4px;
+            color: white;
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.1);
+        }
+        .msg-avatar-sm {
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+        }
+        .msg-bot .msg-avatar-sm {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--border-glass);
+            color: var(--cyan-accent);
+        }
+        .msg-user .msg-avatar-sm {
+            background: linear-gradient(135deg, var(--purple-accent), var(--blue-accent));
+            color: white;
+            font-weight: 700;
+        }
+
+        /* Typing indicator bubble */
+        .typing-bubble {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0.75rem 1.1rem !important;
+        }
+        .typing-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            animation: typingPulse 1.4s infinite ease-in-out;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingPulse {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1.0); opacity: 1; }
+        }
+
+        /* Chat Input Panel */
+        .chat-input-panel {
+            padding: 1.25rem 1.75rem;
+            background: rgba(8, 16, 28, 0.75);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid var(--border-glass);
+            flex-shrink: 0;
+        }
+        .input-bar {
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-glass);
+            border-radius: 26px;
+            padding: 0.4rem 0.5rem 0.4rem 1.2rem;
+            transition: var(--transition);
+        }
+        .input-bar:focus-within {
+            border-color: var(--cyan-accent);
+            box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.1);
+        }
+        .chat-textarea {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 0.88rem;
+            line-height: 1.4;
+            resize: none;
+            height: 22px;
+            max-height: 100px;
+            padding: 0.1rem 0;
+            font-family: var(--font-body);
+        }
+        .chat-textarea::placeholder {
+            color: var(--text-dark);
+        }
+        
+        .chat-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+        .btn-chat-action {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+        .btn-chat-action:hover {
+            background: rgba(255,255,255,0.06);
+            color: var(--text-main);
+        }
+        .btn-send {
+            background: linear-gradient(135deg, var(--cyan-accent), var(--blue-accent));
+            color: white;
+            box-shadow: 0 4px 10px rgba(6, 182, 212, 0.2);
+        }
+        .btn-send:hover {
+            transform: scale(1.05);
+            color: white;
+            box-shadow: 0 6px 15px rgba(6, 182, 212, 0.35);
+        }
+
+        .input-hint {
+            text-align: center;
+            font-size: 0.72rem;
+            color: var(--text-dark);
+            margin-top: 0.4rem;
+        }
+
+        /* ── SUMMARY DIAGNOSTIC CARD ─────────────────────────────────── */
+        .diagnostic-card {
+            background: linear-gradient(135deg, rgba(6, 182, 212, 0.08), rgba(59, 130, 246, 0.08));
+            border: 1px solid rgba(6, 182, 212, 0.25);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.1rem;
+            width: 100%;
+            max-width: 580px;
+            margin: 0.5rem 0;
+            align-self: flex-start;
+        }
+        
+        .diag-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-bottom: 1px solid var(--border-glass);
+            padding-bottom: 0.75rem;
+        }
+        .diag-title-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .diag-title {
+            font-family: var(--font-display);
+            font-weight: 700;
+            font-size: 1.15rem;
+            color: var(--text-main);
+        }
+        .diag-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .diag-badge {
+            margin-left: auto;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.25rem 0.65rem;
+            border-radius: 99px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        
+        /* Triage levels */
+        .triage-red {
+            background: rgba(239, 68, 68, 0.15);
+            color: #FFA3A3;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+        }
+        .triage-orange {
+            background: rgba(245, 158, 11, 0.15);
+            color: #FFD285;
+            border: 1px solid rgba(245, 158, 11, 0.35);
+        }
+        .triage-green {
+            background: rgba(16, 185, 129, 0.15);
+            color: #A3FFD2;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .diag-section-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin-bottom: 0.35rem;
+        }
+
+        .conditions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+        .condition-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.45rem 0.75rem;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+        }
+        .condition-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .condition-likelihood {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+        .like-high { background: rgba(239, 68, 68, 0.12); color: #FFA3A3; }
+        .like-medium { background: rgba(245, 158, 11, 0.12); color: #FFD285; }
+        .like-low { background: rgba(16, 185, 129, 0.12); color: #A3FFD2; }
+
+        .precautions-box {
+            background: rgba(255,255,255,0.01);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            padding: 0.75rem 1rem;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* ── TOAST NOTIFICATIONS ──────────────────────────────────────── */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 9999;
+        }
+        .toast-el {
+            background: rgba(13, 22, 36, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-glass);
+            border-left: 3px solid var(--cyan-accent);
+            border-radius: var(--radius-sm);
+            padding: 0.75rem 1.25rem;
+            min-width: 280px;
+            max-width: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+            animation: toastSlide 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .toast-el.toast-danger {
+            border-left-color: var(--red-danger);
+        }
+        .toast-el.toast-success {
+            border-left-color: var(--green-success);
+        }
+        .toast-text {
+            font-size: 0.82rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+        .toast-close {
+            background: transparent; border: none;
+            color: var(--text-dark); cursor: pointer;
+            margin-left: 1rem; font-size: 0.85rem;
+        }
+        .toast-close:hover {
+            color: var(--text-main);
+        }
+        @keyframes toastSlide {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Background Graphic -->
+    <div class="ambient-bg">
+        <div class="orb orb-cyan"></div>
+        <div class="orb orb-purple"></div>
+    </div>
+
+    <!-- 1. AUTHENTICATION FORM VIEW -->
+    <div id="authView" class="app-view active">
+        <div class="auth-card glass-panel">
+            <div class="auth-brand">
+                <div class="brand-icon">
+                    <i class="bi bi-heart-pulse-fill"></i>
+                </div>
+                <h1 class="brand-title">HealthAssist AI</h1>
+                <p class="brand-subtitle">FastAPI Cognitive Symptom Intake</p>
+            </div>
+
+            <!-- Toggle tabs -->
+            <div class="auth-tabs">
+                <button id="tabLogin" class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+                <button id="tabRegister" class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+            </div>
+
+            <div class="auth-form-container">
+                <!-- Log In Form -->
+                <form id="loginForm" class="auth-form active" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <label for="loginUser">Username</label>
+                        <input type="text" id="loginUser" class="input-field" placeholder="Enter username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPass">Password</label>
+                        <input type="password" id="loginPass" class="input-field" placeholder="Enter password" required>
+                    </div>
+                    <button type="submit" class="btn-action">
+                        <i class="bi bi-box-arrow-in-right"></i> Sign In
+                    </button>
+                </form>
+
+                <!-- Sign Up Form -->
+                <form id="registerForm" class="auth-form" onsubmit="handleRegister(event)">
+                    <div class="form-group">
+                        <label for="regFull">Full Name</label>
+                        <input type="text" id="regFull" class="input-field" placeholder="Enter full name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="regUser">Username</label>
+                        <input type="text" id="regUser" class="input-field" placeholder="Choose username" required>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="regAge">Age</label>
+                            <input type="number" id="regAge" class="input-field" placeholder="Age" min="1" max="120" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="regGender">Gender</label>
+                            <select id="regGender" class="input-field" required>
+                                <option value="">Select</option>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regPass">Password</label>
+                        <input type="password" id="regPass" class="input-field" placeholder="Choose strong password" required>
+                    </div>
+                    
+                    <button type="submit" class="btn-action">
+                        <i class="bi bi-person-plus-fill"></i> Create Account
+                    </button>
+                </form>
+            </div>
+
+            <!-- Server Settings config -->
+            <div class="server-config">
+                <div class="form-group">
+                    <label for="apiUrlInput"><i class="bi bi-gear-fill"></i> Backend API Server Base URL</label>
+                    <input type="text" id="apiUrlInput" class="input-field" value="http://192.168.29.195:8080" style="padding: 0.45rem 0.75rem; font-size: 0.8rem;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. CHATBOT INTERFACE VIEW -->
+    <div id="chatView" class="app-view">
+        <!-- Sidebar Panel -->
+        <aside class="sidebar">
+            <div class="sidebar-user">
+                <div class="user-avatar" id="avatarLetter">U</div>
+                <div class="user-info">
+                    <div class="user-name" id="userNameLabel">Active User</div>
+                    <div class="user-tag" id="userTagLabel">@username</div>
+                </div>
+            </div>
+
+            <div class="sidebar-nav">
+                <button class="btn-nav btn-nav-primary" onclick="startIntakeSession()">
+                    <i class="bi bi-plus-circle"></i> Start Intake
+                </button>
+            </div>
+
+            <!-- Past Consultations -->
+            <div class="sidebar-section">
+                <div class="section-header">
+                    <i class="bi bi-clock-history"></i> Past Consultations
+                </div>
+                <div class="session-list" id="sidebarSessionList">
+                    <!-- Loaded dynamically from localStorage -->
+                    <p class="text-dark" style="font-size:0.75rem; padding-left: 0.2rem;">No consultations yet.</p>
+                </div>
+            </div>
+
+            <!-- Symptom tags sidebar -->
+            <div class="symptoms-panel">
+                <div class="section-header">
+                    <i class="bi bi-activity"></i> Captured Symptoms
+                </div>
+                <div class="symptoms-container" id="sidebarSymptomsContainer">
+                    <!-- Tags rendered here -->
+                </div>
+            </div>
+
+            <button class="btn-nav btn-logout" onclick="handleLogout()">
+                <i class="bi bi-box-arrow-left"></i> Logout
+            </button>
+        </aside>
+
+        <!-- Chat Area -->
+        <div class="chat-container">
+            <header class="chat-header">
+                <div class="header-avatar"><i class="bi bi-robot"></i></div>
+                <div class="header-info">
+                    <div class="header-title">Intake Assistant</div>
+                    <div class="header-status">
+                        <span class="status-dot"></span> AI Consultation Session
+                    </div>
+                </div>
+            </header>
+
+            <div class="chat-messages" id="chatMessagesBox">
+                <!-- Bubble items rendered dynamically -->
+                <div class="msg-bubble-wrapper msg-bot">
+                    <div class="msg-avatar-sm"><i class="bi bi-robot"></i></div>
+                    <div class="msg-content">
+                        <div class="msg-bubble">Hello! Welcome to your AI Health Assistant. Please login and click <strong>"Start Intake"</strong> to begin a diagnostic symptom verification chat.</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-panel">
+                <div class="input-bar">
+                    <textarea id="chatInputArea" class="chat-textarea" placeholder="Describe your symptoms... (e.g. fever, headache)" onkeydown="checkSend(event)"></textarea>
+                    <div class="chat-actions">
+                        <button class="btn-chat-action btn-send" onclick="sendChatMessage()">
+                            <i class="bi bi-send-fill"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="input-hint">Press Enter to send message</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- ── JavaScript Code logic ─────────────────────────────────────── -->
+    <script>
+        // Local Configuration
+        let API_BASE_URL = 'http://192.168.29.195:8080';
+        let currentSessionId = null;
+        let isChatComplete = false;
+
+        // Load config from UI or storage
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedUrl = localStorage.getItem('backendApiUrl');
+            if (savedUrl) {
+                API_BASE_URL = savedUrl;
+                document.getElementById('apiUrlInput').value = savedUrl;
+            }
+
+            // Sync API URL change
+            document.getElementById('apiUrlInput').addEventListener('input', (e) => {
+                const url = e.target.value.trim().replace(/\/$/, "");
+                API_BASE_URL = url;
+                localStorage.setItem('backendApiUrl', url);
+            });
+
+            // Auto-login check
+            const token = localStorage.getItem('authToken');
+            if (token) {
+                loadProfileAndEnterApp(token);
+            }
+        });
+
+        // ── Navigation & Tabs ───────────────────────────────────────────
+        function switchAuthTab(tab) {
+            document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+            document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+            document.getElementById('loginForm').classList.toggle('active', tab === 'login');
+            document.getElementById('registerForm').classList.toggle('active', tab === 'register');
+        }
+
+        function showView(viewName) {
+            document.getElementById('authView').classList.toggle('active', viewName === 'auth');
+            document.getElementById('chatView').classList.toggle('active', viewName === 'chat');
+        }
+
+        // ── Toast Notifications ─────────────────────────────────────────
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast-el ${type === 'danger' ? 'toast-danger' : (type === 'success' ? 'toast-success' : '')}`;
+            toast.innerHTML = `
+                <span class="toast-text">${message}</span>
+                <button class="toast-close" onclick="this.parentElement.remove()"><i class="bi bi-x"></i></button>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => { if(toast) toast.remove(); }, 5000);
+        }
+
+        // ── Auth Implementation ──────────────────────────────────────────
+        async function handleRegister(e) {
+            e.preventDefault();
+            const fullname = document.getElementById('regFull').value.trim();
+            const username = document.getElementById('regUser').value.trim();
+            const age = parseInt(document.getElementById('regAge').value);
+            const gender = document.getElementById('regGender').value;
+            const password = document.getElementById('regPass').value;
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fullname, username, age, gender, password })
+                });
+
+                if (res.status === 201) {
+                    showToast('Account registered successfully! Please sign in.', 'success');
+                    switchAuthTab('login');
+                    document.getElementById('loginUser').value = username;
+                    document.getElementById('loginPass').focus();
+                } else {
+                    const data = await res.json();
+                    showToast(data.detail || 'Registration failed.', 'danger');
+                }
+            } catch (err) {
+                showToast('Cannot connect to registration server. Check API URL.', 'danger');
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('loginUser').value.trim();
+            const password = document.getElementById('loginPass').value;
+
+            const urlencoded = new URLSearchParams();
+            urlencoded.append('username', username);
+            urlencoded.append('password', password);
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/auth/token`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: urlencoded
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    const token = data.access_token;
+                    
+                    // Session Storage requirement
+                    localStorage.setItem('authToken', token);
+                    showToast('Login successful!', 'success');
+                    
+                    loadProfileAndEnterApp(token);
+                } else {
+                    showToast('Invalid username or password.', 'danger');
+                }
+            } catch (err) {
+                showToast('Authentication server connection error.', 'danger');
+            }
+        }
+
+        async function loadProfileAndEnterApp(token) {
+            try {
+                const res = await fetch(`${API_BASE_URL}/users/me`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.ok) {
+                    const profile = await res.json();
+                    
+                    // Render user widgets
+                    document.getElementById('userNameLabel').textContent = profile.fullname || profile.username;
+                    document.getElementById('userTagLabel').textContent = `@${profile.username}`;
+                    document.getElementById('avatarLetter').textContent = (profile.fullname || profile.username)[0].toUpperCase();
+                    
+                    showView('chat');
+                    loadPastConsultationsList();
+                } else {
+                    // Token expired/invalid
+                    handleLogout();
+                }
+            } catch (err) {
+                // Network error offline loading backup
+                showToast('Loaded offline profile view.', 'info');
+                showView('chat');
+            }
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('authToken');
+            currentSessionId = null;
+            showView('auth');
+        }
+
+        // ── Chatbot Intake Implementation ─────────────────────────────────
+        async function startIntakeSession() {
+            const token = localStorage.getItem('authToken');
+            if (!token) return showToast('Please authenticate first.', 'danger');
+
+            // Reset UI State
+            isChatComplete = false;
+            document.getElementById('chatInputArea').disabled = false;
+            document.getElementById('chatInputArea').placeholder = 'Describe your symptoms...';
+            document.getElementById('sidebarSymptomsContainer').innerHTML = '';
+            
+            // Clear message logs
+            const box = document.getElementById('chatMessagesBox');
+            box.innerHTML = '';
+
+            showTypingBubble();
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/chat/start`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                removeTypingBubble();
+
+                if (res.ok) {
+                    const data = await res.json();
+                    currentSessionId = data.session_id;
+                    
+                    // Render dynamic greeting
+                    renderBubble(data.reply, 'bot');
+                    showToast('New health intake started.', 'success');
+                } else {
+                    renderBubble('⚠️ Failed to start intake session on backend.', 'bot');
+                }
+            } catch (err) {
+                removeTypingBubble();
+                renderBubble('⚠️ Server connection error. Please verify backend state.', 'bot');
+            }
+        }
+
+        async function sendChatMessage() {
+            if (isChatComplete) return;
+            const input = document.getElementById('chatInputArea');
+            const message = input.value.trim();
+            if (!message) return;
+
+            if (!currentSessionId) {
+                showToast('Please start an intake session first.', 'danger');
+                return;
+            }
+
+            // Render user message bubble
+            renderBubble(message, 'user');
+            input.value = '';
+            
+            showTypingBubble();
+
+            const token = localStorage.getItem('authToken');
+            try {
+                const res = await fetch(`${API_BASE_URL}/chat/${currentSessionId}/message`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ message })
+                });
+
+                removeTypingBubble();
+
+                if (res.ok) {
+                    const data = await res.json();
+                    
+                    // Render chatbot reply bubble
+                    renderBubble(data.reply, 'bot');
+
+                    // Update sidebar symptoms
+                    if (data.symptoms_extracted) {
+                        updateSymptomBadges(data.symptoms_extracted);
+                    }
+
+                    // Check for completion
+                    if (data.is_complete || data.summary) {
+                        handleChatCompletion(data.summary);
+                    }
+                } else {
+                    renderBubble('⚠️ Error sending message to analysis server.', 'bot');
+                }
+            } catch (err) {
+                removeTypingBubble();
+                renderBubble('⚠️ Connection timeout to analysis server.', 'bot');
+            }
+        }
+
+        function checkSend(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendChatMessage();
+            }
+        }
+
+        // ── Render message bubbles ──────────────────────────────────────
+        function renderBubble(text, sender) {
+            const box = document.getElementById('chatMessagesBox');
+            const wrapper = document.createElement('div');
+            wrapper.className = `msg-bubble-wrapper ${sender === 'bot' ? 'msg-bot' : 'msg-user'}`;
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'msg-avatar-sm';
+            avatar.innerHTML = sender === 'bot' 
+                ? '<i class="bi bi-robot"></i>' 
+                : document.getElementById('avatarLetter').textContent;
+
+            const content = document.createElement('div');
+            content.className = 'msg-content';
+            
+            const bubble = document.createElement('div');
+            bubble.className = 'msg-bubble';
+            
+            // Format text (simple bold markers support)
+            bubble.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+            content.appendChild(bubble);
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(content);
+            box.appendChild(wrapper);
+            
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function showTypingBubble() {
+            const box = document.getElementById('chatMessagesBox');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'msg-bubble-wrapper msg-bot';
+            wrapper.id = 'typingBubbleEl';
+            
+            wrapper.innerHTML = `
+                <div class="msg-avatar-sm"><i class="bi bi-robot"></i></div>
+                <div class="msg-content">
+                    <div class="msg-bubble typing-bubble">
+                        <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+                    </div>
+                </div>
+            `;
+            box.appendChild(wrapper);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function removeTypingBubble() {
+            const el = document.getElementById('typingBubbleEl');
+            if (el) el.remove();
+        }
+
+        function updateSymptomBadges(symptoms) {
+            const container = document.getElementById('sidebarSymptomsContainer');
+            container.innerHTML = '';
+            if (!symptoms || symptoms.length === 0) return;
+            
+            symptoms.forEach(sym => {
+                const tag = document.createElement('span');
+                tag.className = 'symptom-badge';
+                tag.textContent = sym.replace(/_/g, ' ');
+                container.appendChild(tag);
+            });
+        }
+
+        // ── Chat Completion Summary Card ──────────────────────────────
+        function handleChatCompletion(summary) {
+            isChatComplete = true;
+            const input = document.getElementById('chatInputArea');
+            input.disabled = true;
+            input.placeholder = 'Consultation completed.';
+
+            if (!summary) return;
+
+            const box = document.getElementById('chatMessagesBox');
+            const card = document.createElement('div');
+            card.className = 'diagnostic-card glass-panel';
+
+            // Triage colors mapping
+            const triage = summary.triage_level || 'Home Care';
+            let triageClass = 'triage-green';
+            if (triage.toLowerCase().includes('emergency') || triage.toLowerCase().includes('high')) {
+                triageClass = 'triage-red';
+            } else if (triage.toLowerCase().includes('consult') || triage.toLowerCase().includes('moderate')) {
+                triageClass = 'triage-orange';
+            }
+
+            // Map Possible conditions
+            const conditions = summary.possible_conditions || [];
+            let conditionsHtml = '';
+            conditions.forEach(cond => {
+                const likelihood = cond.likelihood || 'low';
+                let likeClass = 'like-low';
+                if (likelihood.toLowerCase() === 'high') likeClass = 'like-high';
+                if (likelihood.toLowerCase().includes('med') || likelihood.toLowerCase().includes('mod')) likeClass = 'like-medium';
+                
+                conditionsHtml += `
+                    <div class="condition-item">
+                        <span class="condition-name">${cond.name}</span>
+                        <span class="condition-likelihood ${likeClass}">${likelihood}</span>
+                    </div>
+                `;
+            });
+
+            // Map next steps / precautions
+            const steps = summary.recommended_next_steps || 'Follow general healthcare advice.';
+
+            card.innerHTML = `
+                <div class="diag-header">
+                    <div class="diag-title-group">
+                        <span class="diag-title">AI Intake Summary</span>
+                        <span class="diag-subtitle">Clinical analysis ready</span>
+                    </div>
+                    <span class="diag-badge ${triageClass}">${triage}</span>
+                </div>
+                
+                <div>
+                    <div class="diag-section-title"><i class="bi bi-heart-pulse"></i> Possible Conditions</div>
+                    <div class="conditions-list">${conditionsHtml || '<div class="text-dark" style="font-size:0.8rem">No specific conditions identified.</div>'}</div>
+                </div>
+
+                <div>
+                    <div class="diag-section-title"><i class="bi bi-shield-check"></i> Next Steps & Precautions</div>
+                    <div class="precautions-box">${steps}</div>
+                </div>
+
+                <button class="btn-action" style="margin-top: 0.25rem;" onclick="downloadReportDirectly('${currentSessionId}')">
+                    <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF Report
+                </button>
+            `;
+
+            box.appendChild(card);
+            box.scrollTop = box.scrollHeight;
+
+            // Save to local consultations history list
+            saveLocalConsultation(currentSessionId, conditions[0]?.name || 'Intake Consultation', triage);
+        }
+
+        // ── Programmatic PDF Blob Downloader Implementation (Crucial) ─────
+        async function downloadReportDirectly(sessionId) {
+            const token = localStorage.getItem('authToken');
+            if (!token) return showToast('Please log in again.', 'danger');
+
+            const url = `${API_BASE_URL}/chat/${sessionId}/report`;
+            
+            showToast('Preparing health PDF report...', 'info');
+
+            try {
+                // Programmatic fetch with Authorization Bearer header
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                if (!response.ok) {
+                    let errMsg = 'Failed to retrieve health report from API';
+                    try {
+                        const errData = await response.json();
+                        errMsg = errData.detail || errMsg;
+                    } catch (e) {}
+                    showToast(errMsg, 'danger');
+                    return;
+                }
+
+                // Retrieve binary stream as Blob
+                const blob = await response.blob();
+                
+                // Trigger download programmatically
+                const downloadUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = downloadUrl;
+                // Append .pdf extension explicitly to guarantee correct file format association
+                a.download = `health_report_${sessionId}.pdf`;
+                
+                document.body.appendChild(a);
+                a.click();
+                
+                // Clear object URL memory allocation afterward, delaying slightly for Chrome compatibility
+                setTimeout(() => {
+                    window.URL.revokeObjectURL(downloadUrl);
+                    a.remove();
+                }, 200);
+                
+                showToast('Report downloaded successfully!', 'success');
+            } catch (err) {
+                console.error('Download failed:', err);
+                showToast('Network error while requesting PDF report.', 'danger');
+            }
+        }
+
+        // ── Local History Storage helpers ──────────────────────────────
+        function saveLocalConsultation(sessionId, disease, triage) {
+            let history = JSON.parse(localStorage.getItem('consultations_history') || '[]');
+            // Avoid duplicate additions
+            if (!history.find(x => x.sessionId === sessionId)) {
+                history.push({
+                    sessionId,
+                    disease,
+                    triage,
+                    date: new Date().toLocaleDateString()
+                });
+                localStorage.setItem('consultations_history', JSON.stringify(history));
+            }
+            loadPastConsultationsList();
+        }
+
+        function loadPastConsultationsList() {
+            const container = document.getElementById('sidebarSessionList');
+            container.innerHTML = '';
+            
+            const history = JSON.parse(localStorage.getItem('consultations_history') || '[]');
+            if (history.length === 0) {
+                container.innerHTML = '<p class="text-dark" style="font-size:0.75rem; padding-left:0.2rem;">No consultations yet.</p>';
+                return;
+            }
+
+            history.forEach(item => {
+                const el = document.createElement('div');
+                el.className = `session-item ${item.sessionId === currentSessionId ? 'active' : ''}`;
+                el.setAttribute('data-session-id', item.sessionId);
+                
+                let badgeClass = 'triage-green';
+                if (item.triage.toLowerCase().includes('emergency') || item.triage.toLowerCase().includes('high')) {
+                    badgeClass = 'triage-red';
+                } else if (item.triage.toLowerCase().includes('consult') || item.triage.toLowerCase().includes('moderate')) {
+                    badgeClass = 'triage-orange';
+                }
+
+                el.innerHTML = `
+                    <div class="session-title">${item.disease}</div>
+                    <div class="session-meta">
+                        <span class="diag-badge ${badgeClass}" style="font-size:0.58rem; padding: 0.1rem 0.35rem; margin:0;">${item.triage}</span>
+                        <span class="session-date">${item.date}</span>
+                    </div>
+                `;
+                el.onclick = () => loadPastSessionDetails(item.sessionId, item.disease, item.triage);
+                container.appendChild(el);
+            });
+        }
+
+        async function loadPastSessionDetails(sessionId, disease, triage) {
+            currentSessionId = sessionId;
+            isChatComplete = true;
+            
+            // Disable inputs since it is a completed history item
+            const input = document.getElementById('chatInputArea');
+            input.disabled = true;
+            input.placeholder = 'Consultation completed.';
+
+            // Render active state in sidebar
+            document.querySelectorAll('.session-item').forEach(el => {
+                el.classList.toggle('active', el.getAttribute('data-session-id') === sessionId);
+            });
+
+            // Display loading indicators
+            const box = document.getElementById('chatMessagesBox');
+            box.innerHTML = '';
+            showTypingBubble();
+
+            // Note: Since FastAPI doesn't expose a dynamic message history retrieval endpoint for completed chats,
+            // we render a summary review block for the user, allowing them to download the PDF report cleanly.
+            removeTypingBubble();
+            
+            renderBubble('📋 **Past Consultation Review Mode**', 'bot');
+            renderBubble(`This symptom check for **${disease}** was completed. You can view its summary and download the official PDF clinical intake report below.`, 'bot');
+
+            // Render summary card
+            handleChatCompletion({
+                possible_conditions: [{ name: disease, likelihood: 'High' }],
+                triage_level: triage,
+                recommended_next_steps: 'Please download the PDF report to view complete clinician guidelines, symptom memory tables, and precautions.'
+            });
+        }
+    </script>
+</body>
+</html>
